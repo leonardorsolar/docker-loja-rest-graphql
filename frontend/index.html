@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>REST vs GraphQL</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f5f5f5; min-height: 100vh; }
+
+    /* Tabs */
+    .tabs { display: flex; background: #fff; border-bottom: 1px solid #e5e5e5; padding: 0 24px; }
+    .tab {
+      padding: 14px 20px; font-size: 14px; font-weight: 500; cursor: pointer;
+      border-bottom: 2px solid transparent; color: #888; transition: all .15s;
+    }
+    .tab.active { color: #1a1a1a; border-bottom-color: #6366f1; }
+    .tab-content { display: none; padding: 24px; max-width: 860px; margin: 0 auto; }
+    .tab-content.active { display: block; }
+
+    /* Cards */
+    .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .card-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; color: #aaa; margin-bottom: 14px; }
+
+    /* Form */
+    .form-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    input[type="text"], input[type="number"], select {
+      background: #fafafa; border: 1px solid #e0e0e0; border-radius: 8px;
+      color: #1a1a1a; font-size: 13px; font-family: inherit;
+      padding: 8px 12px; outline: none; transition: border-color .2s; flex: 1; min-width: 120px;
+    }
+    input:focus, select:focus { border-color: #6366f1; }
+
+    /* Buttons */
+    .btn {
+      border: none; border-radius: 8px; font-size: 13px; font-weight: 600;
+      font-family: inherit; padding: 8px 16px; cursor: pointer; transition: all .15s; white-space: nowrap;
+    }
+    .btn-rest    { background: #6366f1; color: #fff; }
+    .btn-rest:hover { background: #4f46e5; }
+    .btn-graphql { background: #e535ab; color: #fff; }
+    .btn-graphql:hover { background: #c42d94; }
+    .btn-outline { background: #fff; border: 1px solid #e0e0e0; color: #444; }
+    .btn-outline:hover { background: #f5f5f5; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* Comparação de requisições */
+    .req-counter {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+      padding: 10px 14px; border-radius: 8px; font-size: 13px;
+    }
+    .req-counter.many { background: #fee2e2; color: #991b1b; }
+    .req-counter.one  { background: #dcfce7; color: #166534; }
+    .req-count { font-size: 22px; font-weight: 700; }
+
+    /* Log de requisições */
+    .req-log { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+    .req-item {
+      font-size: 12px; font-family: 'Courier New', monospace;
+      padding: 5px 10px; border-radius: 6px; display: flex; align-items: center; gap: 8px;
+    }
+    .req-item.rest    { background: #eef2ff; color: #3730a3; }
+    .req-item.graphql { background: #fdf4ff; color: #7e22ce; }
+    .req-item .method { font-weight: 700; }
+    .req-item .campos { color: #888; font-size: 11px; }
+
+    /* Resultado */
+    .resultado { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; }
+    .resultado pre { font-size: 12px; font-family: 'Courier New', monospace; white-space: pre-wrap; color: #334155; }
+
+    /* Produto card */
+    .produto-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+    .produto-card { background: #fafafa; border: 1px solid #e5e5e5; border-radius: 8px; padding: 12px; }
+    .produto-nome { font-size: 13px; font-weight: 600; color: #1a1a1a; margin-bottom: 4px; }
+    .produto-preco { font-size: 16px; font-weight: 700; color: #16a34a; }
+    .produto-cat { font-size: 11px; color: #888; margin-top: 2px; }
+
+    /* Pedido card */
+    .pedido-card { background: #fafafa; border: 1px solid #e5e5e5; border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+    .pedido-header { font-size: 13px; font-weight: 600; color: #1a1a1a; margin-bottom: 6px; }
+    .pedido-item { font-size: 12px; color: #555; padding: 3px 0; border-bottom: 1px solid #f0f0f0; }
+    .pedido-item:last-child { border-bottom: none; }
+
+    /* Badge */
+    .badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+    .badge.rest    { background: #eef2ff; color: #4338ca; }
+    .badge.graphql { background: #fdf4ff; color: #7e22ce; }
+
+    /* Query editor */
+    .query-editor {
+      background: #1e1e2e; border-radius: 8px; padding: 14px;
+      font-family: 'Courier New', monospace; font-size: 13px;
+      color: #cdd6f4; line-height: 1.6; white-space: pre; margin-bottom: 10px;
+      border: 1px solid #313244;
+    }
+    .ql-key   { color: #cba6f7; }
+    .ql-field { color: #89dceb; }
+    .ql-str   { color: #a6e3a1; }
+
+    /* Comparação lado a lado */
+    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .compare-box { border-radius: 8px; padding: 12px; }
+    .compare-box.rest    { background: #eef2ff; border: 1px solid #c7d2fe; }
+    .compare-box.graphql { background: #fdf4ff; border: 1px solid #e9d5ff; }
+    .compare-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+    .compare-box.rest    .compare-label { color: #4338ca; }
+    .compare-box.graphql .compare-label { color: #7e22ce; }
+    .compare-box p { font-size: 12px; color: #555; line-height: 1.5; }
+
+    .empty { text-align: center; color: #bbb; font-size: 13px; padding: 20px 0; }
+  </style>
+</head>
+<body>
+
+<!-- Abas -->
+<div class="tabs">
+  <div class="tab active" onclick="mudarAba('rest', this)">📦 REST — Cadastro de Produto</div>
+  <div class="tab" onclick="mudarAba('graphql', this)">🔷 GraphQL — Pedidos do Cliente</div>
+  <div class="tab" onclick="mudarAba('comparar', this)">⚖️ Comparação</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<!-- ABA REST                                                                -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<div id="aba-rest" class="tab-content active">
+
+  <!-- Cadastrar produto -->
+  <div class="card">
+    <div class="card-title">POST /api/produtos — Cadastrar produto <span class="badge rest">REST</span></div>
+    <div class="form-row">
+      <input type="text"   id="r-nome"      placeholder="Nome do produto" />
+      <input type="number" id="r-preco"     placeholder="Preço (ex: 299.90)" step="0.01" />
+      <input type="text"   id="r-categoria" placeholder="Categoria" />
+      <input type="number" id="r-estoque"   placeholder="Estoque" value="10" />
+    </div>
+    <div class="form-row">
+      <button class="btn btn-rest" onclick="cadastrarProduto()">Cadastrar produto</button>
+    </div>
+    <div id="rest-feedback" style="margin-top:10px"></div>
+  </div>
+
+  <!-- Lista de produtos -->
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>GET /api/produtos — Lista de produtos <span class="badge rest">REST</span></span>
+      <button class="btn btn-outline" style="font-size:12px" onclick="carregarProdutosRest()">↻ Atualizar</button>
+    </div>
+
+    <div class="req-counter many" id="rest-req-counter" style="display:none">
+      <span class="req-count" id="rest-req-num">1</span>
+      <span>requisição REST para buscar produtos</span>
+    </div>
+
+    <div id="rest-log" class="req-log"></div>
+    <div id="rest-produtos" class="produto-grid">
+      <p class="empty">Clique em "Atualizar" para carregar</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<!-- ABA GRAPHQL                                                             -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<div id="aba-graphql" class="tab-content">
+
+  <div class="card">
+    <div class="card-title">Pedidos do cliente — compare as abordagens <span class="badge graphql">GraphQL</span></div>
+    <div class="form-row">
+      <select id="gql-cliente">
+        <option value="1">Cliente 1 — Leonardo Solar</option>
+        <option value="2">Cliente 2 — Ana Lima</option>
+        <option value="3">Cliente 3 — Carlos Souza</option>
+      </select>
+      <button class="btn btn-outline" onclick="buscarComRest()">Buscar com REST</button>
+      <button class="btn btn-graphql" onclick="buscarComGraphql()">Buscar com GraphQL</button>
+    </div>
+  </div>
+
+  <!-- Lado REST -->
+  <div class="card" id="card-rest-pedidos" style="display:none">
+    <div class="card-title">Resultado via REST</div>
+    <div class="req-counter many" id="rest-pedidos-counter">
+      <span class="req-count" id="rest-pedidos-num">0</span>
+      <span>requisições necessárias</span>
+    </div>
+    <div class="req-log" id="rest-pedidos-log"></div>
+    <div id="rest-pedidos-resultado"></div>
+  </div>
+
+  <!-- Lado GraphQL -->
+  <div class="card" id="card-gql-pedidos" style="display:none">
+    <div class="card-title">Resultado via GraphQL</div>
+
+    <div class="req-counter one">
+      <span class="req-count">1</span>
+      <span>requisição — o cliente escolhe exatamente os campos que precisa</span>
+    </div>
+
+    <div class="req-log">
+      <div class="req-item graphql">
+        <span class="method">POST</span>
+        <span>/graphql</span>
+        <span class="campos">→ nome do cliente + pedidos + nome e preço do produto</span>
+      </div>
+    </div>
+
+    <div class="query-editor"><span class="ql-key">query</span> {
+  <span class="ql-key">cliente</span>(<span class="ql-field">id</span>: <span class="ql-str" id="gql-id-display">1</span>) {
+    <span class="ql-field">nome</span>          <span style="color:#6c7086">← só este campo do cliente</span>
+    <span class="ql-field">pedidos</span> {
+      <span class="ql-field">quantidade</span>
+      <span class="ql-field">produto</span> {
+        <span class="ql-field">nome</span>    <span style="color:#6c7086">← só nome e preço</span>
+        <span class="ql-field">preco</span>
+      }
+    }
+  }
+}</div>
+
+    <div id="gql-pedidos-resultado"></div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<!-- ABA COMPARAÇÃO                                                          -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<div id="aba-comparar" class="tab-content">
+  <div class="card">
+    <div class="card-title">Quando usar cada um</div>
+    <div class="compare">
+      <div class="compare-box rest">
+        <div class="compare-label">📦 REST</div>
+        <p>✅ Criar, atualizar ou deletar dados<br>
+           ✅ Resposta simples e previsível<br>
+           ✅ Integração com sistemas externos<br>
+           ✅ Caching HTTP nativo<br><br>
+           ❌ Múltiplas requisições para dados relacionados<br>
+           ❌ Overfetching — retorna campos que não usa<br>
+           ❌ Underfetching — precisa de mais uma rota</p>
+      </div>
+      <div class="compare-box graphql">
+        <div class="compare-label">🔷 GraphQL</div>
+        <p>✅ Dados relacionados em uma requisição<br>
+           ✅ Cliente escolhe exatamente os campos<br>
+           ✅ Múltiplas telas com necessidades diferentes<br>
+           ✅ Apps mobile (economiza banda)<br><br>
+           ❌ Complexidade extra para operações simples<br>
+           ❌ Caching mais difícil<br>
+           ❌ Curva de aprendizado inicial</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">O problema do overfetching — REST vs GraphQL</div>
+    <div class="compare">
+      <div class="compare-box rest">
+        <div class="compare-label">REST — GET /api/clientes/1</div>
+        <p>Retorna <strong>todos os 6 campos</strong> do cliente, mesmo que a tela só precise do nome:</p>
+        <div class="resultado" style="margin-top:8px">
+          <pre>{ id, nome, email,
+  cidade, telefone,
+  criado_em }</pre>
+        </div>
+        <p style="margin-top:8px;color:#991b1b;font-size:12px">⚠️ 5 campos desnecessários trafegando pela rede</p>
+      </div>
+      <div class="compare-box graphql">
+        <div class="compare-label">GraphQL — pede só o nome</div>
+        <p>Retorna <strong>exatamente o que pediu</strong>:</p>
+        <div class="resultado" style="margin-top:8px">
+          <pre>{ cliente {
+    nome
+  }
+}</pre>
+        </div>
+        <p style="margin-top:8px;color:#166534;font-size:12px">✅ Zero campos extras. Zero bytes desperdiçados.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Número de requisições — tela de pedidos</div>
+    <div class="compare">
+      <div class="compare-box rest">
+        <div class="compare-label">REST — 5 requisições</div>
+        <div class="req-log" style="margin-top:4px">
+          <div class="req-item rest"><span class="method">GET</span><span>/api/clientes/1</span></div>
+          <div class="req-item rest"><span class="method">GET</span><span>/api/pedidos?cliente_id=1</span></div>
+          <div class="req-item rest"><span class="method">GET</span><span>/api/produtos/1</span></div>
+          <div class="req-item rest"><span class="method">GET</span><span>/api/produtos/3</span></div>
+          <div class="req-item rest"><span class="method">GET</span><span>/api/produtos/5</span></div>
+        </div>
+      </div>
+      <div class="compare-box graphql">
+        <div class="compare-label">GraphQL — 1 requisição</div>
+        <div class="req-log" style="margin-top:4px">
+          <div class="req-item graphql"><span class="method">POST</span><span>/graphql</span></div>
+        </div>
+        <p style="font-size:12px;color:#555;margin-top:8px">Dados do cliente + todos os pedidos + dados de cada produto — em uma só chamada.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:3001'
+
+function mudarAba(id, el) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'))
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
+  document.getElementById('aba-' + id).classList.add('active')
+  el.classList.add('active')
+}
+
+// ── REST: cadastrar produto ────────────────────────────────────────────────
+async function cadastrarProduto() {
+  const nome      = document.getElementById('r-nome').value.trim()
+  const preco     = document.getElementById('r-preco').value
+  const categoria = document.getElementById('r-categoria').value.trim()
+  const estoque   = document.getElementById('r-estoque').value
+  const fb        = document.getElementById('rest-feedback')
+
+  if (!nome || !preco || !categoria) {
+    fb.innerHTML = '<p style="color:#991b1b;font-size:13px">Preencha nome, preço e categoria.</p>'
+    return
+  }
+
+  const res  = await fetch(`${API}/api/produtos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nome, preco: parseFloat(preco), categoria, estoque: parseInt(estoque) })
+  })
+  const data = await res.json()
+
+  if (res.ok) {
+    fb.innerHTML = `<p style="color:#166534;font-size:13px">✅ Produto criado: <strong>${data.nome}</strong> (id=${data.id})</p>`
+    document.getElementById('r-nome').value = ''
+    document.getElementById('r-preco').value = ''
+    document.getElementById('r-categoria').value = ''
+    carregarProdutosRest()
+  } else {
+    fb.innerHTML = `<p style="color:#991b1b;font-size:13px">Erro: ${data.erro}</p>`
+  }
+}
+
+// ── REST: listar produtos ──────────────────────────────────────────────────
+async function carregarProdutosRest() {
+  const log     = document.getElementById('rest-log')
+  const counter = document.getElementById('rest-req-counter')
+  const num     = document.getElementById('rest-req-num')
+  const grid    = document.getElementById('rest-produtos')
+
+  log.innerHTML = '<div class="req-item rest"><span class="method">GET</span><span>/api/produtos</span><span class="campos">→ retorna TODOS os campos de TODOS os produtos</span></div>'
+  counter.style.display = 'flex'
+  num.textContent = '1'
+
+  const res  = await fetch(`${API}/api/produtos`)
+  const data = await res.json()
+
+  grid.innerHTML = data.map(p => `
+    <div class="produto-card">
+      <div class="produto-nome">${p.nome}</div>
+      <div class="produto-preco">R$ ${parseFloat(p.preco).toFixed(2)}</div>
+      <div class="produto-cat">${p.categoria} · estoque: ${p.estoque}</div>
+    </div>
+  `).join('')
+}
+
+// ── GraphQL: buscar com REST (mostra o problema) ───────────────────────────
+async function buscarComRest() {
+  const clienteId = document.getElementById('gql-cliente').value
+  const cardRest  = document.getElementById('card-rest-pedidos')
+  const logEl     = document.getElementById('rest-pedidos-log')
+  const numEl     = document.getElementById('rest-pedidos-num')
+  const resultEl  = document.getElementById('rest-pedidos-resultado')
+
+  cardRest.style.display = 'block'
+  logEl.innerHTML = ''
+  resultEl.innerHTML = '<p style="color:#aaa;font-size:13px">Buscando...</p>'
+
+  const reqs = []
+
+  // Req 1: cliente
+  reqs.push({ method: 'GET', url: `/api/clientes/${clienteId}`, campos: '→ retorna 6 campos (só precisamos do nome)' })
+  logEl.innerHTML = reqs.map(r => `<div class="req-item rest"><span class="method">${r.method}</span><span>${r.url}</span><span class="campos">${r.campos}</span></div>`).join('')
+  numEl.textContent = reqs.length
+  const clienteRes  = await fetch(`${API}/api/clientes/${clienteId}`)
+  const cliente     = await clienteRes.json()
+
+  // Req 2: pedidos
+  reqs.push({ method: 'GET', url: `/api/pedidos?cliente_id=${clienteId}`, campos: '→ retorna IDs dos produtos (sem nome, sem preço)' })
+  logEl.innerHTML = reqs.map(r => `<div class="req-item rest"><span class="method">${r.method}</span><span>${r.url}</span><span class="campos">${r.campos}</span></div>`).join('')
+  numEl.textContent = reqs.length
+  const pedidosRes  = await fetch(`${API}/api/pedidos?cliente_id=${clienteId}`)
+  const pedidos     = await pedidosRes.json()
+
+  // Req 3..N: um por produto
+  const produtos = {}
+  for (const p of pedidos) {
+    if (!produtos[p.produto_id]) {
+      reqs.push({ method: 'GET', url: `/api/produtos/${p.produto_id}`, campos: '→ busca produto individual' })
+      logEl.innerHTML = reqs.map(r => `<div class="req-item rest"><span class="method">${r.method}</span><span>${r.url}</span><span class="campos">${r.campos}</span></div>`).join('')
+      numEl.textContent = reqs.length
+      const pRes = await fetch(`${API}/api/produtos/${p.produto_id}`)
+      produtos[p.produto_id] = await pRes.json()
+    }
+  }
+
+  document.getElementById('rest-pedidos-counter').className = 'req-counter many'
+
+  resultEl.innerHTML = `
+    <div class="pedido-card">
+      <div class="pedido-header">👤 ${cliente.nome}</div>
+      ${pedidos.map(p => `
+        <div class="pedido-item">
+          ${produtos[p.produto_id]?.nome} ×${p.quantidade}
+          — R$ ${parseFloat(produtos[p.produto_id]?.preco || 0).toFixed(2)}
+        </div>
+      `).join('')}
+    </div>
+    <p style="font-size:12px;color:#991b1b;margin-top:8px">
+      ⚠️ ${reqs.length} requisições para montar esta tela. Campos extras trafegaram desnecessariamente.
+    </p>
+  `
+}
+
+// ── GraphQL: buscar com GraphQL (mostra a solução) ─────────────────────────
+async function buscarComGraphql() {
+  const clienteId = document.getElementById('gql-cliente').value
+  const cardGql   = document.getElementById('card-gql-pedidos')
+  const resultEl  = document.getElementById('gql-pedidos-resultado')
+
+  document.getElementById('gql-id-display').textContent = clienteId
+  cardGql.style.display = 'block'
+  resultEl.innerHTML = '<p style="color:#aaa;font-size:13px">Buscando...</p>'
+
+  const query = `
+    query {
+      cliente(id: ${clienteId}) {
+        nome
+        pedidos {
+          quantidade
+          produto { nome preco }
+        }
+      }
+    }
+  `
+
+  const res  = await fetch(`${API}/graphql`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query })
+  })
+  const { data } = await res.json()
+  const cliente  = data?.cliente
+
+  if (!cliente) {
+    resultEl.innerHTML = '<p style="color:#991b1b;font-size:13px">Cliente não encontrado.</p>'
+    return
+  }
+
+  resultEl.innerHTML = `
+    <div class="pedido-card">
+      <div class="pedido-header">👤 ${cliente.nome}</div>
+      ${cliente.pedidos.map(p => `
+        <div class="pedido-item">
+          ${p.produto.nome} ×${p.quantidade}
+          — R$ ${parseFloat(p.produto.preco).toFixed(2)}
+        </div>
+      `).join('')}
+    </div>
+    <p style="font-size:12px;color:#166534;margin-top:8px">
+      ✅ 1 requisição. Exatamente os campos pedidos. Nada a mais.
+    </p>
+  `
+}
+</script>
+</body>
+</html>
